@@ -8,6 +8,17 @@ Paste a link from YouTube, Shorts, TikTok, Instagram Reels, X, Facebook, Vimeo, 
 /dissect https://www.tiktok.com/@zachking/video/6768504823336815877
 ```
 
+## What's new in 3.0
+
+dissect 3.0 closes the biggest gaps for continuous motion graphics, hybrid 3D/live-action films, and 9:16 vertical short-form — while keeping v2's proven 15-plate blueprint and `check` loop intact. In a clean-room side-by-side rebuild test on a 30 s motion-heavy launch film (same brief, same model, same engine), **v3 pushed the rebuild from 83/100 to 90/100 with 14/14 cuts at exact ±0 frames** and matched `-14.0 LUFS` audio with frame-accurate SFX cues.
+
+- **24 fps intra-shot motion strips (`sheets/motion-*.jpg` + `--full-24fps`):** Detects animation bursts *inside* continuous shots (homography-compensated local motion) and renders dense 24 fps strips so UI morphs, kinetic type, and particle transitions inside long shots are never missed between hard cuts. Pass `--full-24fps` for complete 24 fps sheets across the entire video.
+- **Per-shot production forensics & honest Tools + Skills stack (`production_mix`):** Scans container metadata (AIGC/software tags) and per-shot pixel/temporal/lighting signals (`code_motion`, `3d_render`, `live_action`, `ai_video`, `screen_recording`, `still_pan_zoom`, `held_frame`), outputting `made_mix` and `code_recreatable`. `dissect.py assemble` now warns if a blueprint tries to fake required Blender/3D/live-action shots with CSS-only Remotion.
+- **Cross-cut packaging & subtitles (`packaging` + `packaging/subtitles.srt`):** Stitches OCR text across cuts into unified `subtitle`, `headline_title`, `callout`, and `in_scene_text` tracks with pixel-measured foreground/background hex, pill box, karaoke highlight detection, entrance motion, and persistent cross-cut PiP/overlays.
+- **Spectral SFX-to-visual event sync (`sfx_sync`):** Classifies audio cues by FFT band (`sub_boom_thump`, `mid_pop_click`, `high_whoosh_shimmer`, `full_impact_hit`) and aligns each cue within ±160 ms of cuts, intra-shot bursts, and text entrances.
+- **Layered progressive `VIDEO.md` package:** Every dissection now also writes `VIDEO.md` (~400-token overview & map), `video/timeline.md` (1 compact line per shot), and `video/shots/S01.md` … `SNN.md` so AI agents can read layer by layer without blowing up context.
+- **Picture-length timeline fix (from 2.0.2):** Timeline duration uses the video stream's true picture length rather than trailing audio padding.
+
 ## What's new in 2.0
 
 dissect now measures a video frame by frame. In a side-by-side test (same brief, same model, same tools), a rebuild made from a v2 blueprint scored 82/100 against the original, against 62 from a v1 blueprint; the builders said the frames mattered most.

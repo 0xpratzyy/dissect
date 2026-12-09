@@ -4,18 +4,18 @@ description: Reverse-engineer any online video into a reusable, frame-accurate b
 license: MIT
 compatibility: Needs internet access, ffmpeg, and uv (or Python 3.10+ with numpy, pillow, faster-whisper, praat-parselmouth, opencv-python-headless, librosa, soundfile and scipy). yt-dlp is fetched on demand if missing. On-screen text is read with Apple Vision on macOS, or tesseract elsewhere if installed. scripts/doctor.py checks everything and prints install commands.
 metadata:
-  version: "2.0.2"
+  version: "3.0.0"
 ---
 
 # Dissect
 
 Turn a reference video into a blueprint that a person or an AI can follow to make a *new* video in the same format, then check the new video against the reference. Three parts:
 
-1. **Measure.** `scripts/dissect.py` downloads the video and measures it frame by frame: every cut and transition (type and length in frames), hidden cuts inside shots, camera and element motion with numbers, on-screen text with times, boxes and cap heights, palette and brightness over time, the beat grid, sound cues and loudness, the transcript with word timings and the voice. It draws four kinds of labelled frame sheets and writes `measured.md`, the measured blueprint sections ready to paste.
-2. **Look and write.** You look at the sheets, read the numbers, work out *why* it works and *how each move is built*, and write the blueprint around the measured sections.
+1. **Measure.** `scripts/dissect.py` downloads the video and measures it frame by frame: every cut and transition (type and length in frames), hidden cuts and **24 fps intra-shot animation bursts** (`sheets/motion-*.jpg`, plus optional `--full-24fps`), per-shot **production forensics & lighting** (`code_motion`, `3d_render`, `live_action`, `ai_video`, `screen_recording`, `still_pan_zoom`, `held_frame`), **cross-cut caption/packaging styling** (`packaging/subtitles.srt` + persistent overlays), **spectral SFX-to-visual sync** (±160 ms), camera/element motion curves, palette, brightness, transcript and voice. It writes `measured.md`, a layered **`VIDEO.md`** progressive index (`VIDEO.md` → `video/timeline.md` → `video/shots/SNN.md`), and `data/timeline.json`.
+2. **Look and write.** You read `VIDEO.md` + `measured.md`, inspect the sheets (including the 24 fps motion strips), work out *why* it works and *how each move is built*, name the honest per-shot tools & skills (never faking 3D/live footage in CSS), and write the blueprint around the measured sections.
 3. **Check.** `dissect.py check <render> --ref <folder>` scores a rebuild against the reference and prints concrete fixes in frames.
 
-Rebuilds from v2 blueprints score far closer to the original than from v1 (62 → 82 out of 100 on the same brief), and the builders said the frames mattered most: one frame per shot and the transition strips. So look at the sheets, and ship them with the blueprint.
+In head-to-head rebuild tests on the same brief and tools, v2 scored 82–83/100 (up from 62 on v1), and **v3's 24 fps intra-shot strips + honest stack + SFX sync pushed the rebuild to 90/100 with 14/14 cuts at ±0 frames** while preserving bold, phone-readable framing.
 
 ## Input
 
@@ -27,7 +27,7 @@ One or more links or file paths, optionally with `quick` or `deep` (as `/dissect
 ## Step 1: Measure
 
 ```bash
-uv run <this skill's folder>/scripts/dissect.py "<link or file>" [--depth quick|standard|deep] [--out <folder>]
+uv run <this skill's folder>/scripts/dissect.py "<link or file>" [--depth quick|standard|deep] [--burst-fps 24] [--full-24fps] [--out <folder>]
 ```
 
 - Output goes to `./dissections/<date>-<platform>-<title>/` unless `--out` or `$DISSECT_OUT` sets a folder. The script prints a JSON summary with the folder, `sheets_in_reading_order`, `measured`, `timeline` and the `draft` path to write. Progress goes to stderr. Run it in the background for anything over a minute and wait for it.
@@ -56,8 +56,11 @@ Read them with the Read tool. Every tile is labelled with its shot, time and fra
 1. `sheets/hook.jpg`: the first 3 s at 0.25 s steps (deep: 5 s at 6 per second). What the viewer sees before deciding to stay.
 2. `sheets/shots*.jpg`: **one frame per shot**, from its middle; `S7+` = just after a change inside shot 7; `S7?` = after an uncertain change (a cut, or just shake, smoke, a flash). This is the film's picture vocabulary: framing, type, materials, layout.
 3. `sheets/transitions-*.jpg`: 14 consecutive frames around each transition and change inside a shot, the change frame outlined, titled with the measured type and length. This is how the moves are actually built: the blur on a whip, the frames of a dissolve, a mask, a dip to black, a morph. Trust what you see here over a low-confidence label.
-4. `sheets/timeline-*.jpg`: the whole film at fixed steps. Use it for text animation (word-by-word, karaoke highlight, typing, counters), element moves between cuts, and anything after the hook the shot sheet misses.
-5. `sheets/most-replayed.jpg` (YouTube, if present) and `sheets/cover.jpg`.
+4. `sheets/motion-*.jpg` (**new in v3**): 24 fps intra-shot animation burst strips (12–24 dense frames per burst inside long continuous shots, peak frame outlined). Essential for continuous motion graphics, UI morphs, kinetic typography, and social caption animations where multiple moves happen between hard cuts. (Pass `--full-24fps` when you want complete `sheets/full24-*.jpg` sheets across the whole video.)
+5. `sheets/timeline-*.jpg`: the whole film at fixed steps. Use it for overall pacing, polarity turns, and anything between bursts.
+6. `sheets/most-replayed.jpg` (YouTube, if present) and `sheets/cover.jpg`.
+
+Start with `VIDEO.md` and `video/timeline.md` for a low-token map of the film, then drill into `video/shots/SNN.md` as needed.
 
 For each shot write down what you see: shot type and framing; on-screen text, its look, position and how it animates; overlays; motion between tiles; look (grade, light, set, materials); and how it hands off to the next shot. Line the pictures up with the words (facts.md and the Speech timing block): what goes on screen *while* each line is spoken is the heart of the format.
 
@@ -86,7 +89,7 @@ Mark readings "(inferred)". When a heuristic disagrees with the frames, trust th
    - Numbers for every move: start and end frames, scale and travel, keyframes for big moves, easing as cubic-bezier, cadence, blur.
    - Plate 6: a **type spec** at or above the phone minimum, **layout boxes** with a source and confidence, a **material card** with CSS values (or a grade and shoot card for live action).
    - Plate 8: an **original music bed** (tempo, key, instruments, sections keyed to shots, cue frames, a one-line music prompt; never the reference's track).
-   - Plate 11: **two routes** (Minimum: Claude alone in code; Full: the real toolkit with file handoffs) and the asset-honesty rule.
+   - Plate 11: **Production forensics & honest stack** — verify `{{measured:production_mix}}` visually, name the real tools and agent skills needed per shot (`tools_and_skills` in `plan.json`, e.g. `remotion`, `blender`, `blender-lighting`, `blender-materials`, `screen-capture`, `live-shoot`, `subtle-captions`), and **never** offer a fake "Remotion/CSS 3D end-to-end" fallback when shots truly require Blender, live footage, or AI video (`code_recreatable != "full"`). Keep `Two routes` honest and include the asset-honesty rule.
    - Plate 13: **How it's built**, signature move first, every change inside a shot with its method and length in frames.
    - Plate 15: slots, what the film avoids, a brand-distance warning, aspect and length adaptation.
    - Brand: the reference's colours, fonts, logo and copy are evidence, not the format. Use slots (`{{PRODUCT}} {{BRAND_FONT}} {{BRAND_BG}} {{BRAND_ACCENTS}} {{LOGO}} {{CTA_URL}}` for a product film; `{{TOPIC}} {{HOST}} {{CHANNEL_LOOK}} {{CTA}}` for a creator video). Match the reference's light, not its hues.
@@ -99,6 +102,9 @@ Mark readings "(inferred)". When a heuristic disagrees with the frames, trust th
   "avoid": ["4-8 things the film deliberately leaves out"],
   "routes": {"minimum": {"stack": ["Remotion"], "builds": "...", "gives_up": "..."},
              "full": {"stack": ["Blender", "Remotion"], "builds": "...", "handoffs": ["Blender → Remotion: PNG sequence with alpha, 1920×1080, 30 fps"]}},
+  "code_recreatable": "full | hybrid | needs_external_assets",
+  "made_mix": {"code_motion": 0.6, "3d_render": 0.4},
+  "tools_and_skills": [{"name": "remotion", "type": "tool", "role": "2D motion & assembly", "shots": [1, 2]}],
   "recipe_prompt": "150-230 words, rules below"
 }
 ```

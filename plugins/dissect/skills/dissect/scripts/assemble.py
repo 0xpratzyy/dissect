@@ -14,8 +14,13 @@ import json, os, re, sys
 
 from plates import parse_blocks, Film
 
-PLATE_OF = {'hook_sheet': 3, 'shots': 4, 'sheets': 4, 'camera': 5, 'transitions': 5, 'type': 6, 'palette': 6,
-            'brightness': 6, 'speech': 7, 'sound': 8}
+PLATE_OF = {'hook_sheet': 3, 'shots': 4, 'sheets': 4, 'camera': 5, 'transitions': 5, 'choreography': 5,
+            'type': 6, 'palette': 6, 'brightness': 6, 'packaging': 6, 'speech': 7, 'sound': 8, 'sfx_sync': 8,
+            'production_mix': 11}
+FAKE_REMOTION_RE = re.compile(
+    r'(remotion\s+end\s+to\s+end|css\s*3d\s+perspective\s+for\s+the\s+sphere|fake\s+3d\s+in\s+css|claude\s+alone\s+for\s+the\s+(graphic|whole)\s+build)',
+    re.I,
+)
 SLOTS = ['{{PRODUCT}}', '{{BRAND_FONT}}', '{{BRAND_BG}}', '{{BRAND_ACCENTS}}', '{{LOGO}}', '{{CTA_URL}}']
 FLAGS = ('fixed', 'scales', 'optional')
 
@@ -407,6 +412,11 @@ def assemble(folder):
     lint(md, plan, film, flags, tl, warn, d)
     for c in (contradictions(inferred_only + '\n' + rp, film) if film.shots else []):
         warn.append('CONTRADICTION ' + c)
+    code_rec = plan.get('code_recreatable') or ((tl.get('v3') or {}).get('production_summary') or {}).get('code_recreatable')
+    if code_rec == 'needs_external_assets' or plan.get('allow_code_only_fallback') is False:
+        m_fake = FAKE_REMOTION_RE.search(inferred_only + '\n' + rp)
+        if m_fake:
+            warn.append(f'FIX fake-remotion-fallback: film is `{code_rec}` but draft wrote "{m_fake.group(0)}" — name the real tools/skills needed per shot')
     if fatal:
         return dict(ok=False, fatal=fatal, warnings=warn)
 
@@ -414,9 +424,16 @@ def assemble(folder):
     open(out_md, 'w', encoding='utf-8').write(md)
     tlo = dict(tl)
     tlo['shots'] = [dict(s, scales=flags.get(s['n'])) for s in tl.get('shots') or []]
-    tlo['plan'] = {k: plan[k] for k in ('scales', 'recipe_prompt', 'routes', 'avoid', 'why_it_works') if k in plan}
+    tlo['plan'] = {k: plan[k] for k in ('scales', 'recipe_prompt', 'routes', 'avoid', 'why_it_works',
+                                        'tools_and_skills', 'made_mix', 'code_recreatable') if k in plan}
     out_tl = os.path.join(d, f'{slug}.timeline.json')
     open(out_tl, 'w', encoding='utf-8').write(json.dumps(tlo, indent=1, ensure_ascii=False))
+    if tl.get('v3'):
+        try:
+            import v3_addons
+            v3_addons.render_videomd(tlo, d, plan=plan)
+        except Exception:
+            pass
     return dict(ok=True, blueprint=out_md, timeline=out_tl, lines=md.count('\n'), warnings=warn)
 
 

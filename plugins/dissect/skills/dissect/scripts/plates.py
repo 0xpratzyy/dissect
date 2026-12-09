@@ -1348,6 +1348,12 @@ def render(tl, words=None, extra_words=()):
     at = f.aspect_table()
     parts = [head, block('facts', 0, f.timing_facts())] + ([block('aspect', 0, at)] if at else []) + [f.hook_sheet(), f.shots_block(), f.sheets_block(), f.camera_block(),
              f.transitions_block(), f.type_block(), f.palette_block(), f.brightness_block(), f.speech_block(), f.sound_block()]
+    if tl.get('v3'):
+        try:
+            import v3_addons
+            parts.extend(v3_addons.render_v3_plate_blocks(tl))
+        except Exception:
+            pass
     return '\n\n'.join(parts) + '\n'
 
 

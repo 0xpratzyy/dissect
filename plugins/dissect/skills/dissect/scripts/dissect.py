@@ -52,7 +52,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-VERSION = '2.0.0'
+VERSION = '3.0.0'
 DEPTHS = {  # frames on the shot sheets, dense hook window, whisper model
     'quick':    dict(max_frames=36,  hook_s=3.0, hook_fps=4, model='base'),
     'standard': dict(max_frames=72,  hook_s=3.0, hook_fps=4, model='small'),
@@ -1079,6 +1079,9 @@ def main():
     ap.add_argument('--keep-video', action='store_true', help='keep the downloaded video as source.<ext>')
     ap.add_argument('--no-comments', action='store_true', help='skip fetching YouTube comments')
     ap.add_argument('--no-timeline', action='store_true', help='skip the frame-level timeline (v1 output only, faster)')
+    ap.add_argument('--no-v3', action='store_true', help='skip v3 add-ons (24 fps burst strips, forensics, packaging, sfx sync)')
+    ap.add_argument('--burst-fps', type=float, default=24.0, help='fps for dense intra-shot motion strips (default 24)')
+    ap.add_argument('--full-24fps', action='store_true', help='also write full-film 24 fps sheets (sheets/full24-*.jpg)')
     ap.add_argument('--timeline-minutes', type=float, default=10.0,
                     help='measure the frame-level timeline over at most the first N minutes (default 10)')
     ap.add_argument('--threads', type=int, default=2, help='threads for ffmpeg and OpenCV in the timeline pass (default 2)')
@@ -1249,6 +1252,18 @@ def main():
             if tl_note:
                 log(tl_note)
         if T:
+            if not args.no_v3:
+                try:
+                    import v3_addons
+                    T = v3_addons.enrich_timeline(
+                        vid, T, folder, work, log, font,
+                        depth=args.depth, burst_fps=args.burst_fps,
+                        full_24fps=args.full_24fps, threads=max(1, args.threads),
+                    )
+                except Exception as e:  # noqa: BLE001
+                    import traceback
+                    traceback.print_exc(file=sys.stderr)
+                    log(f'v3 add-ons skipped: {e.__class__.__name__}: {e}')
             T['sheets'].update(hook=next((p_.name for p_, d_ in sheet_list if p_.name.startswith('hook')), None),
                                hook_step=f"{1 / cfg['hook_fps']:.2f} s",
                                shots=[p_.name for p_, _ in sheet_list if p_.name.startswith('shots')])
@@ -1258,9 +1273,13 @@ def main():
             (folder / 'measured.md').write_text(plates.render(T, words, extra), encoding='utf-8')
             tls = [folder / 'sheets' / n for n in T['sheets']['timeline']]
             trs = [folder / 'sheets' / n for n in T['sheets']['transitions']]
+            mts = [folder / 'sheets' / n for n in (T['sheets'].get('motion') or [])]
+            f24 = [folder / 'sheets' / n for n in (T['sheets'].get('full24') or [])]
             sheet_list += [(p_, f"the whole film at {T['sheets']['timeline_step_s']} s steps (S = shot, f = frame)") for p_ in tls]
             sheet_list += [(p_, '14 consecutive frames around each transition and change inside a shot, the change frame '
                                 'outlined') for p_ in trs]
+            sheet_list += [(p_, 'dense 24 fps intra-shot motion burst strip (peak frame outlined)') for p_ in mts]
+            sheet_list += [(p_, 'full-film 24 fps contact sheet') for p_ in f24]
 
         pl = trim_info(info)
         A = dict(dissect_version=VERSION, measured_at=dt.datetime.now().isoformat(timespec='seconds'),
@@ -1287,11 +1306,13 @@ def main():
 
         if args.keep_video:
             shutil.move(str(vid), str(folder / f'source{vid.suffix}'))
-        order = ('hook', 'shots', 'transitions', 'timeline', 'most-replayed', 'cover')
+        order = ('hook', 'shots', 'transitions', 'motion', 'timeline', 'full24', 'most-replayed', 'cover')
         ordered = sorted((p_ for p_, _ in sheet_list), key=lambda p_: (next((i for i, o in enumerate(order) if p_.name.startswith(o)), 9), p_.name))
         result = dict(ok=True, folder=str(folder), facts=str(folder / 'facts.md'),
                       measured=str(folder / 'measured.md') if T else None,
                       timeline=str(folder / 'data' / 'timeline.json') if T else None,
+                      video_md=str(folder / 'VIDEO.md') if (folder / 'VIDEO.md').exists() else None,
+                      subtitles_srt=str(folder / 'packaging' / 'subtitles.srt') if (folder / 'packaging' / 'subtitles.srt').exists() else None,
                       sheets_in_reading_order=[str(p_) for p_ in ordered],
                       draft=str(folder / f"{slugify(title, 40) or 'video'}.blueprint.draft.md") if T else None,
                       blueprint=str(folder / f"{slugify(title, 40) or 'video'}.blueprint.md"),

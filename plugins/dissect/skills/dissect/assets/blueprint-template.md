@@ -106,6 +106,8 @@ Plates 8, 10 and 15 and the recipe follow it. -->
 
 {{measured:transitions}}
 
+{{measured:choreography}}
+
 <details><summary>What each shot shows (inferred from the sheets)</summary>
 
 | # | Type | Framing | What's on screen | Text / overlay and how it animates |
@@ -136,6 +138,8 @@ font only as a fallback for {{BRAND_FONT}}. -->
 {{measured:palette}}
 
 {{measured:brightness}}
+
+{{measured:packaging}}
 
 ### Layout boxes (inferred)
 
@@ -177,6 +181,8 @@ resolution (4K when the edit punches in), audio to record, and how many clips of
 
 {{measured:sound}}
 
+{{measured:sfx_sync}}
+
 ### Original music bed (inferred)
 
 <!-- An ORIGINAL bed that fits this picture: tempo (the measured BPM when the pulse is steady; otherwise choose one
@@ -200,6 +206,10 @@ second from plate 7, or the measured on-screen time). Refer to beats by number. 
 ```
 
 ## 11. Production plan
+
+{{measured:production_mix}}
+
+<!-- Honest stack rule: when production_mix shows real 3D renders, live-action footage or AI video (code_recreatable != "full"), do NOT promise "Remotion end to end" or fake 3D with CSS. Name the exact tools and agent skills needed per shot (e.g. blender + blender-lighting + blender-materials, live-shoot, screen-capture, remotion). -->
 
 ### Two routes (inferred)
 
