@@ -1,6 +1,6 @@
 # dissect
 
-**Reverse-engineer any video into a frame-accurate blueprint you can rebuild from, then score your rebuild against it.**
+**Let Claude watch and analyze any video, and get a frame-accurate blueprint you can rebuild from. Then score your rebuild against it.**
 
 Paste a link from YouTube, Shorts, TikTok, Instagram Reels, X, Facebook, Vimeo, Reddit and more. You get a Markdown file you, an editor or an AI can follow to make a *new* video in the same format.
 
