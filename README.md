@@ -148,7 +148,7 @@ A 40 s film takes about 3 minutes to measure on a laptop. On-screen text is read
 
 ## Refs
 
-Want the blueprints without measuring? [Refs](https://refs.video) is a hosted library of 3,000+ launch films already dissected this way, with frame sheets and timelines, for Claude Code, Codex and Cursor.
+Want the blueprints without measuring? [Refs](https://refs.video) is a hosted library of 12,000+ films (launch videos, demos, explainers and UGC ads) already dissected this way, with frame sheets and timelines, for Claude Code, Codex and Cursor.
 
 ## Privacy and fair use
 
